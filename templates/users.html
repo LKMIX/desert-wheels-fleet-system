@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import token %}
+{% block topbar_title %}Staff Accounts &amp; Access{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Staff Accounts</h1>
+    <p>Create branch staff or manager logins, reset passwords, and manage access.</p>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Add account</h2>
+  </div>
+  <form method="post" class="form-grid">
+    {{ token() }}
+    <div class="field"><label>Username</label><input name="username" placeholder="e.g. deira_staff" required></div>
+    <div class="field"><label>Password (8+ chars)</label><input type="password" name="password" placeholder="Minimum 8 characters" minlength="8" required autocomplete="new-password"></div>
+    <div class="field">
+      <label>Role</label>
+      <select name="role"><option>staff</option><option>manager</option></select>
+    </div>
+    <div class="field">
+      <label>Assigned Branch</label>
+      <select name="branch">
+        <option value="">No branch (manager)</option>
+        {% for b in branches %}<option>{{ b }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><button type="submit">Add Account</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Directory ({{ items|length }})</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Role</th>
+          <th>Branch</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in items %}
+        <tr>
+          <td>
+            <div class="cell-car">
+              <div class="avatar light">{{ u.username[:2] }}</div>
+              <strong>{{ u.username }}</strong>
+            </div>
+          </td>
+          <td><span class="badge booked">{{ u.role|capitalize }}</span></td>
+          <td>{{ u.branch or 'All Branches' }}</td>
+          <td><span class="badge {{ 'safe' if u.active else 'cancelled' }}">{{ 'Active' if u.active else 'Removed' }}</span></td>
+          <td>
+            <div class="actions-inline">
+              <form method="post" action="/users/{{ u.id }}/password" class="actions-inline">
+                {{ token() }}
+                <input type="password" name="password" placeholder="New password" minlength="8" required autocomplete="new-password" style="width:155px;padding:0.4rem 0.6rem;font-size:0.8rem">
+                <button class="secondary sm" type="submit">Reset</button>
+              </form>
+              {% if u.username != session.user %}
+              <form method="post" action="/users/{{ u.id }}/{{ 'deactivate' if u.active else 'activate' }}">
+                {{ token() }}
+                <button class="{{ 'danger-outline' if u.active else 'ghost' }} sm" type="submit">{{ 'Remove access' if u.active else 'Restore' }}</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,4 @@
+Flask>=3.0
+cryptography>=42
+pytest>=8
+openpyxl>=3.1

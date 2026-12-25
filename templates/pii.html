@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import token %}
+{% block topbar_title %}Protected Identity Vault{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ name }} · Identity &amp; Licence</h1>
+    <p>Manager-only decrypted record. Every view and update is logged in the audit trail.</p>
+  </div>
+  <a class="btn secondary" href="/customers/{{ customer_id }}">← Back to customer history</a>
+</div>
+
+<div class="split-2">
+  <section class="card">
+    <div class="card-head">
+      <h2>Decrypted Identity Record</h2>
+      <span class="badge booked">Encrypted at Rest</span>
+    </div>
+    <div class="vehicle-specs" style="grid-template-columns:1fr;gap:0.85rem;padding:1rem">
+      <div>Emirates ID / Passport<strong style="font-size:1.1rem">{{ id_no }}</strong></div>
+      <div>Driving Licence Number<strong style="font-size:1.1rem">{{ licence }}</strong></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Update Encrypted ID / Licence</h2>
+    </div>
+    <form method="post" action="/customers/{{ customer_id }}/pii" class="auth-form">
+      {{ token() }}
+      <div class="field">
+        <label>Emirates ID / Passport</label>
+        <input name="id_no" value="{{ id_no }}" placeholder="Emirates ID / passport" required>
+      </div>
+      <div class="field">
+        <label>Driving Licence Number</label>
+        <input name="licence_no" value="{{ licence }}" placeholder="Licence number" required>
+      </div>
+      <button type="submit">Save updated ID</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

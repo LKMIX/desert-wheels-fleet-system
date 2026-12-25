@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_macros.html" import token, car, badge %}
+{% block topbar_title %}Vehicle Return Inspection{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Vehicle Return</h1>
+    <p>Record odometer reading, fuel level, and condition before closing the rental.</p>
+  </div>
+  <a class="btn secondary" href="/">← Back to Bookings</a>
+</div>
+
+<ol class="steps">
+  <li class="{{ '' if review else 'on' }}">1 · Inspect Vehicle</li>
+  <li class="{{ 'on' if review else '' }}">2 · Review &amp; Confirm</li>
+  <li>3 · Completed</li>
+</ol>
+
+<div class="split-2">
+  <section class="card">
+    {{ car(b, 'photo') }}
+    <div style="margin-top:1rem">
+      <div class="vehicle-top">
+        <div>
+          <h2>{{ b.model }}</h2>
+          <p class="card-sub">{{ b.plate }} · {{ b.branch }}</p>
+        </div>
+        {% if days %}
+          <span class="badge damaged">{{ days }} day(s) late · AED {{ '%.2f'|format(fee) }}</span>
+        {% else %}
+          <span class="badge safe">✓ On time</span>
+        {% endif %}
+      </div>
+      <div class="vehicle-specs" style="margin-top:1rem">
+        <div>Customer<strong><a href="/customers/{{ b.cid }}">{{ b.name }}</a></strong></div>
+        <div>Phone<strong>{{ b.phone }}</strong></div>
+        <div>Rental Period<strong>{{ b.start }} → {{ b.finish }}</strong></div>
+        <div>Recorded Mileage<strong>{{ b.mileage }} km</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <form method="post">
+      {{ token() }}
+      {% if review %}
+        <h2>Check before completing</h2>
+        <p class="card-sub" style="margin-bottom:1rem">Verify all inspection details prior to finalising this return.</p>
+        <p>{{ badge(form.condition) }}</p>
+        <div class="vehicle-specs" style="margin:1rem 0">
+          <div>Odometer<strong>{{ form.mileage }} km</strong></div>
+          <div>Fuel Level<strong>{{ form.fuel }}</strong></div>
+          <div>Notes<strong>{{ form.notes or 'None' }}</strong></div>
+          <div>Total Due<strong>AED {{ '%.2f'|format(b.total + fee) }}</strong></div>
+        </div>
+        {% for k in ('mileage','fuel','condition','notes') %}
+          <input type="hidden" name="{{ k }}" value="{{ form[k] }}">
+        {% endfor %}
+        <div class="actions-inline">
+          <button name="confirm" value="1" type="submit">✓ Confirm return</button>
+          <button class="secondary" name="edit" value="1" type="submit">← Edit</button>
+        </div>
+      {% else %}
+        <h2>Vehicle inspection</h2>
+        <p class="card-sub" style="margin-bottom:1rem">Inspect exterior body, glass, tyres, and interior cabin.</p>
+        <div class="form-grid" style="margin-bottom:1rem">
+          <div class="field">
+            <label>Mileage now (km)</label>
+            <input type="number" name="mileage" min="{{ b.mileage }}" value="{{ form.mileage }}" required>
+          </div>
+          <div class="field">
+            <label>Fuel level</label>
+            <select name="fuel">
+              {% for x in ('Full','3/4','1/2','1/4','Empty') %}
+                <option {% if form.fuel == x %}selected{% endif %}>{{ x }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <label style="font-size:0.78rem;font-weight:600;color:var(--muted)">Condition Assessment</label>
+        <div class="choices">
+          <label><input type="radio" name="condition" value="safe" {% if form.condition == 'safe' %}checked{% endif %} required> ✓ Returned safely</label>
+          <label><input type="radio" name="condition" value="damaged" {% if form.condition == 'damaged' %}checked{% endif %}> ⚠ Damage found</label>
+        </div>
+        <div class="field" style="margin-bottom:1.1rem">
+          <label>Inspection / Damage Notes</label>
+          <textarea name="notes" rows="4" placeholder="Damage description (required if damaged) or other observations">{{ form.notes }}</textarea>
+        </div>
+        <button type="submit">Review return →</button>
+      {% endif %}
+    </form>
+  </section>
+</div>
+{% endblock %}

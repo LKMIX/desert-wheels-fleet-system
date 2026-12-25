@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block topbar_title %}Executive Reports &amp; Analytics{% endblock %}
+{% block content %}
+{% macro link(extra) %}{{ url_for('reports.dashboard', **dict(keep, **extra)) }}{% endmacro %}
+{% macro bars(items, key) %}
+  {% set top = items|map(attribute=1)|max if items else 0 %}
+  {% for k, n in items %}
+    <a class="bar-row" href="{{ link({key: k[0] if key in ('car','cust') else k}) }}#records" title="{{ k[1] if key in ('car','cust') else k }}: {{ n }}">
+      <span>{{ k[1] if key in ('car','cust') else k }}</span>
+      <div class="bar-track"><b class="bar-fill" style="width:{{ 100 * n / (top or 1) }}%"></b></div>
+      <em>{{ n }}</em>
+    </a>
+  {% else %}
+    <p class="empty-state" style="padding:1rem 0">No data in this period.</p>
+  {% endfor %}
+{% endmacro %}
+
+<div class="page-header">
+  <div>
+    <h1>Analytics · {{ since }} to {{ until }}</h1>
+    <p>Live fleet utilisation, completed revenue, overdue alerts, and audit activity.</p>
+  </div>
+  <div class="actions-inline noprint">
+    <a class="btn" href="{{ url_for('reports.export_excel', **args) }}">⬇ Export Excel</a>
+    <button type="button" id="print" class="secondary">🖨 Print / PDF</button>
+  </div>
+</div>
+
+<section class="card noprint">
+  <form class="period-bar">
+    <div class="chip-group">
+      {% for p, label in (('today','Today'),('week','This week'),('month','This month'),('year','This year')) %}
+        <a class="chip {{ 'on' if period == p }}" href="{{ url_for('reports.dashboard', period=p) }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    <div class="actions-inline">
+      <input type="hidden" name="period" value="custom">
+      <input type="date" name="from" value="{{ since }}" required aria-label="Start date">
+      <input type="date" name="to" value="{{ until }}" required aria-label="End date">
+      <button type="submit" class="sm">Apply</button>
+    </div>
+  </form>
+</section>
+
+<div class="kpi-grid">
+  {% for k, v in kpi.items() %}
+  <div class="kpi-card {{ 'accent-green' if 'Available' in k or 'Completed' in k else 'accent-gold' if 'Service' in k else 'accent-red' if 'repair' in k else '' }}">
+    <small>{{ k }}</small>
+    <strong>{{ v }}</strong>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="split-2">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h3>Revenue over time</h3>
+        <p class="card-sub">Peak: AED {{ '{:,.0f}'.format(peak if peak > 1 else 0) }} · Click any data point to drill down</p>
+      </div>
+    </div>
+    <svg viewBox="0 0 600 195" width="100%">
+      <defs>
+        <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6D1F3C" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#6D1F3C" stop-opacity="0.01"/>
+        </linearGradient>
+      </defs>
+      <path d="M20 170 H580" stroke="#EAE2DC" stroke-width="1.5"/>
+      {% if points %}
+      <polygon fill="url(#revFill)" points="20,170 {% for k,v,x,y in points %}{{ x }},{{ y }} {% endfor %}580,170"/>
+      {% endif %}
+      <polyline fill="none" stroke="#6D1F3C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{% for k,v,x,y in points %}{{ x }},{{ y }} {% endfor %}"/>
+      {% for k,v,x,y in points %}
+        <a href="{{ link({'done': k}) }}#records">
+          <circle cx="{{ x }}" cy="{{ y }}" r="5.5" fill="#FFFFFF" stroke="#6D1F3C" stroke-width="2.5">
+            <title>{{ k }}: AED {{ '{:,.0f}'.format(v) }}</title>
+          </circle>
+        </a>
+      {% endfor %}
+      <text x="20" y="190" font-size="11" fill="#8B8588">{{ points[0][0] }}</text>
+      <text x="580" y="190" font-size="11" fill="#8B8588" text-anchor="end">{{ points[-1][0] }}</text>
+    </svg>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h3>Bookings trend</h3>
+        <p class="card-sub">Click a bar to filter matching booking records</p>
+      </div>
+    </div>
+    <div class="columns">
+      {% set top = months|map(attribute=1)|max %}
+      {% for k, n in months %}
+        <a href="{{ link({'month': k}) }}#records" title="{{ k }}: {{ n }} bookings">
+          <em>{{ n if n else '' }}</em>
+          <b style="height:{{ 130 * n / (top or 1) }}px"></b>
+          <small>{{ k[-2:] }}</small>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h3>Fleet status now</h3>
+        <p class="card-sub">Click a status to filter vehicle performance</p>
+      </div>
+    </div>
+    <div class="donut-wrap">
+      <svg viewBox="0 0 42 42" width="165" aria-label="Fleet status donut chart">
+        {% for label,n,pct,off,colour in donut %}
+          <a href="{{ link({'state': label}) }}#vehicles">
+            <circle cx="21" cy="21" r="15.9" fill="none" stroke="{{ colour }}" stroke-width="6.5" stroke-dasharray="{{ pct }} {{ 100 - pct }}" stroke-dashoffset="{{ off }}">
+              <title>{{ label }}: {{ n }}</title>
+            </circle>
+          </a>
+        {% endfor %}
+      </svg>
+      <div class="donut-legend">
+        {% for label,n,pct,off,colour in donut %}
+          <a class="legend-item" href="{{ link({'state': label}) }}#vehicles">
+            <span><i class="legend-dot" style="background:{{ colour }}"></i>{{ label }}</span>
+            <strong>{{ n }}</strong>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Most rented cars</h3></div>
+    {{ bars(cars, 'car') }}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Popular categories</h3></div>
+    {{ bars(cats, 'cat') }}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Most active customers</h3></div>
+    {{ bars(customers, 'cust') }}
+  </section>
+</div>
+
+<section id="records" class="card">
+  <div class="card-head">
+    <h3>Booking records ({{ records|length }})</h3>
+    <form class="filter-bar noprint">
+      {% for k,v in args.items() if k not in ('q','status') %}
+        <input type="hidden" name="{{ k }}" value="{{ v }}">
+      {% endfor %}
+      <input name="q" value="{{ args.q }}" placeholder="Customer, car, branch...">
+      <select name="status">
+        <option value="">Any status</option>
+        {% for x in ('booked','returned','cancelled') %}
+          <option {% if args.status == x %}selected{% endif %}>{{ x }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="sm">Filter</button>
+      <a class="btn secondary sm" href="{{ link({}) }}">Clear</a>
+    </form>
+  </div>
+  <div class="scroll-box table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Vehicle</th>
+          <th>Dates</th>
+          <th>Status</th>
+          <th>AED</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for x in records %}
+        <tr>
+          <td><a href="/customers/{{ x.customer_id }}"><strong>{{ x.name }}</strong></a></td>
+          <td>{{ x.model }} <small style="color:var(--muted)">{{ x.plate }}</small></td>
+          <td>{{ x.start }} to {{ x.finish }}</td>
+          <td>{{ badge(x.status) }}</td>
+          <td><strong>{{ '%.2f'|format(x.total) }}</strong></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="empty-state">No records match.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="vehicles" class="card">
+  <div class="card-head">
+    <h3>Vehicle performance</h3>
+  </div>
+  <div class="scroll-box table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Vehicle</th>
+          <th>Category</th>
+          <th>Status now</th>
+          <th>Rentals</th>
+          <th>Booked share</th>
+          <th>Revenue (AED)</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for v in fleet|sort(attribute='revenue', reverse=true) %}
+        <tr>
+          <td><strong>{{ v.model }}</strong> <small style="color:var(--muted)">{{ v.plate }}</small></td>
+          <td><span class="badge">{{ v.category }}</span></td>
+          <td><span class="badge {{ 'available' if v.state == 'Available' else 'booked' if v.state == 'Rented' else 'service' if v.state == 'Service due' else 'damaged' }}">{{ v.state }}</span></td>
+          <td>{{ v.rentals }}</td>
+          <td><span class="meter-bar"><i style="width:{{ v.use }}%"></i></span> {{ v.use }}%</td>
+          <td><strong>{{ '{:,.0f}'.format(v.revenue) }}</strong></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="split-2">
+  <section class="card">
+    <div class="card-head">
+      <h3>Revenue by branch</h3>
+      <a class="btn ghost sm noprint" href="/reports/export.csv">All-time CSV</a>
+    </div>
+    {% for k,n in branches %}
+      <div class="legend-item" style="margin-bottom:0.45rem">
+        <span>{{ k }}</span>
+        <strong>AED {{ '{:,.0f}'.format(n) }}</strong>
+      </div>
+    {% else %}
+      <p class="empty-state" style="padding:1rem 0">No completed rentals.</p>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h3>Overdue now</h3>
+      <span class="badge {{ 'damaged' if late else 'safe' }}">{{ late|length }} overdue</span>
+    </div>
+    {% for x in late %}
+      <div class="legend-item" style="margin-bottom:0.45rem">
+        <span><strong>{{ x.plate }}</strong> · {{ x.name }}</span>
+        <span class="badge overdue">due {{ x.finish }}</span>
+      </div>
+    {% else %}
+      <p class="empty-state" style="padding:1rem 0">None</p>
+    {% endfor %}
+  </section>
+</div>
+
+<section class="card noprint">
+  <details style="border-top:none;padding-top:0;margin-top:0">
+    <summary>Recent Audit Log ({{ audit|length }} latest events)</summary>
+    <div class="table-wrap" style="margin-top:0.85rem">
+      <table>
+        <thead><tr><th>Timestamp</th><th>User</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for a in audit %}
+          <tr><td><small style="color:var(--muted)">{{ a.at }}</small></td><td><strong>{{ a.user }}</strong></td><td>{{ a.action }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+{% endblock %}

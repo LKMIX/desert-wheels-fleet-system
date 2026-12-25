@@ -1,0 +1,3 @@
+{% macro token() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% macro car(v, cls='thumb') %}<img class="{{ cls }}" alt="{{ v.model }} {{ v.plate }}" src="{{ url_for('static', filename='cars/' + v.image if v.image else 'placeholder.svg') }}">{% endmacro %}
+{% macro badge(s) %}<span class="badge {{ s }}">{{ {'booked':'● Open','returned':'✓ Returned','cancelled':'✕ Cancelled','safe':'✓ Safe','damaged':'⚠ Damaged'}.get(s, s) }}</span>{% endmacro %}

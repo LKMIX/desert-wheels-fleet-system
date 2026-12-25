@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_macros.html" import token, car, badge %}
+{% block topbar_title %}Customer Profile{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="cell-car">
+    <div class="avatar light" style="width:48px;height:48px;font-size:1rem">{{ c.name[:2] }}</div>
+    <div>
+      <h1>{{ c.name }}</h1>
+      <p>
+        {% if damage %}
+          <span class="badge damaged">⚠ {{ damage }} damage report(s), see below</span>
+        {% else %}
+          <span class="badge safe">No damage recorded</span>
+        {% endif %}
+      </p>
+    </div>
+  </div>
+  <div class="actions-inline">
+    {% if session.role == 'manager' %}
+      <a class="btn" href="/customers/{{ c.id }}/pii">View or update ID and licence</a>
+    {% endif %}
+    <a class="btn secondary" href="/customers">← All Customers</a>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Contact &amp; Profile Details</h2>
+  </div>
+  <form method="post" action="/customers/{{ c.id }}/edit" class="form-grid">
+    {{ token() }}
+    <div class="field"><label>Full Name</label><input name="name" value="{{ c.name }}" required></div>
+    <div class="field"><label>Phone</label><input name="phone" value="{{ c.phone }}" required></div>
+    <div class="field"><label>Email</label><input type="email" name="email" value="{{ c.email }}" placeholder="Email"></div>
+    <div class="field"><label>Notes</label><input name="notes" value="{{ c.notes }}" placeholder="Notes"></div>
+    <div class="field"><button type="submit">Save Changes</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Rental history ({{ history|length }})</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Vehicle</th>
+          <th>Rental Period</th>
+          <th>Status</th>
+          <th>Return &amp; Inspection Record</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for h in history %}
+        <tr>
+          <td>
+            <div class="cell-car">
+              {{ car(h) }}
+              <div><strong>{{ h.model }}</strong><br><small style="color:var(--muted)">{{ h.plate }}</small></div>
+            </div>
+          </td>
+          <td>{{ h.start }} <span style="color:var(--muted)">→</span> {{ h.finish }}</td>
+          <td>{{ badge(h.status) }}</td>
+          <td>
+            {% if h.condition %}
+              {{ badge(h.condition) }} <small style="color:var(--muted)">on {{ h.returned_on }}</small><br>
+              <small style="color:var(--muted)">{{ h.km }} km · fuel {{ h.fuel }} · late fee AED {{ h.late_fee }} · by {{ h.staff }}</small>
+              {% if h.damage %}<div style="margin-top:0.3rem;color:var(--danger);font-weight:500">{{ h.damage }}</div>{% endif %}
+            {% elif h.status == 'returned' %}
+              <small style="color:var(--muted)">Condition not recorded</small>
+            {% else %}
+              <small style="color:var(--muted)">—</small>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="empty-state">No rentals yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

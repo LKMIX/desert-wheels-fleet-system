@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block topbar_title %}Error {{ code }}{% endblock %}
+{% block content %}
+<section class="card error-card">
+  <div class="error-code">Error {{ code }}</div>
+  <h2 style="margin-bottom:0.5rem">{{ title }}</h2>
+  <p style="color:var(--muted);margin-bottom:1.5rem">{{ message }}</p>
+  <a class="btn" href="/">Return to Bookings</a>
+</section>
+{% endblock %}
